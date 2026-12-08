@@ -15,7 +15,7 @@ IFS=. read -r -a octets <<< "$IP"
 for octet in "${octets[@]}"; do
     (( 10#$octet <= 255 )) || { echo "Invalid IPv4 address"; exit 2; }
 done
-ping -c 1 -W 2 "$IP" || echo "Ping failed; TCP may still work."
+ping -c 5 -W 3 "$IP" || echo "Ping failed; TCP may still work."
 while true; do
     printf '\n=== TUYA DEVICE EXPLORER | %s ===\n' "$IP"
     echo "1) Read all reported datapoints"
