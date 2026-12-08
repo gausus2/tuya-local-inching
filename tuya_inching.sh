@@ -16,7 +16,7 @@ run_python() {
 
 check_ping() {
     echo "Checking $IP ..."
-    if ping -c 1 -W 2 "$IP"; then
+    if ping -c 5 -W 3 "$IP"; then
         echo "Ping OK"
     else
         echo "WARNING: No ping response. Trying Tuya TCP anyway (ICMP may be blocked)." >&2
