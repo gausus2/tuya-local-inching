@@ -151,10 +151,14 @@ Leave the old HA timer automation disabled to avoid interfering with the device 
 | Automatic OFF after RF ON, HA stopped, IPv4 blocked | Passed (30 seconds configured) |
 | New Bash wrapper physical test | Pending |
 | Disable inching | Pending |
-| DP 44 operation without WiFi | Pending |
-| DP 44 persistence after power loss | Pending |
+| DP 44 operation without WiFi | Passed — RF ON followed by automatic OFF after 30 seconds |
+| DP 44 persistence after power loss | Passed — unplugged for 30 seconds, reconnected with WiFi disabled, automatic OFF still works |
 
-Earlier HA-controlled 5-second timing survived a socket power cycle, but that is not proof that the new DP 44 setting persists.
+### Standalone operation confirmed
+
+On 2026-12-08, the socket was tested with WiFi disabled and Home Assistant stopped. The 433 MHz remote activated the socket and the relay automatically switched OFF after 30 seconds. The socket was then unplugged for 30 seconds and reconnected with WiFi still disabled. The automatic OFF function continued to work, confirming that the DP 44 setting survives power loss. Once programmed, this tested socket needs only mains power and the paired RF remote. No WiFi, internet, phone app or Home Assistant is required for normal timed operation.
+
+The original direct Python programming test is verified; the Bash wrapper and disable command still require physical testing.
 
 ## References
 
