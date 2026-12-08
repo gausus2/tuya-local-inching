@@ -100,7 +100,7 @@ bash tuya_inching.sh set
 bash tuya_inching.sh disable
 ```
 
-Update an existing clone using `git pull --ff-only`. The old no-argument command now opens the menu instead of writing automatically. Disable was confirmed by readback (AAAB); physical normal ON/OFF verification is still pending. The new menu still requires a physical test.
+Update an existing clone using `git pull --ff-only`. The old no-argument command now opens the menu instead of writing automatically. Disable was confirmed by readback (AAAB) and physical normal ON/OFF testing. The interactive menu was tested successfully: IP prompt, ping, disabled status, 10-second programming, readback AQAK, enabled status and actual automatic OFF after 10 seconds.
 
 ## 7. DP 44 encoding
 
@@ -156,8 +156,8 @@ Leave the old HA timer automation disabled to avoid interfering with the device 
 | Write AQAe and readback | Passed |
 | Automatic OFF after RF ON, HA stopped, IPv4 blocked | Passed (30 seconds configured) |
 | Original Bash wrapper | Passed — disable command and DP44 readback |
-| Interactive Bash menu | Pending physical test |
-| Disable inching | AAAB write/readback passed; physical normal ON/OFF test pending |
+| Interactive Bash menu | Passed — IP prompt, ping, status and 10-second programming |
+| Disable inching | Passed — AAAB write/readback and physical normal ON/OFF |
 | DP 44 operation without WiFi | Passed — RF ON followed by automatic OFF after 30 seconds |
 | DP 44 persistence after power loss | Passed — unplugged for 30 seconds, reconnected with WiFi disabled, automatic OFF still works |
 
@@ -165,7 +165,7 @@ Leave the old HA timer automation disabled to avoid interfering with the device 
 
 On 2026-12-08, the socket was tested with WiFi disabled and Home Assistant stopped. The 433 MHz remote activated the socket and the relay automatically switched OFF after 30 seconds. The socket was then unplugged for 30 seconds and reconnected with WiFi still disabled. The automatic OFF function continued to work, confirming that the DP 44 setting survives power loss. Once programmed, this tested socket needs only mains power and the paired RF remote. No WiFi, internet, phone app or Home Assistant is required for normal timed operation.
 
-The original direct Python programming test and Bash disable write/readback are verified. Physical verification of normal ON/OFF after disabling and testing the new interactive menu remain pending.
+The original 30-second programming, normal ON/OFF after disabling, and the interactive Bash menu with 10-second programming are verified on the physical socket. The 30-second setting also survived power loss without WiFi. Other device models and durations are not yet verified.
 
 ## References
 
