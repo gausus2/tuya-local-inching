@@ -55,7 +55,7 @@ cd tuya-local-inching
 nano tuya_inching.sh
 ```
 
-Private repository access requires GitHub authentication. All editable settings are at the top of the Bash script:
+All editable defaults are at the top of the Bash script:
 
 ```bash
 IP="192.168.1.222"
@@ -64,37 +64,43 @@ PYTHON="/opt/homeassistant/.venv/bin/python3"
 CONFIG="/mnt/dietpi_userdata/homeassistant/.storage/core.config_entries"
 ```
 
-Change DELAY and IP as required. Bash passes the value of DELAY to Python as `--seconds "$DELAY"`. No Python editing is needed. The script locates its Python helper relative to its own directory.
+These defaults can be changed in Bash, but the interactive menu now asks for the IP and delay at runtime. Press Enter to accept the default. Bash passes the selected value to Python as `--seconds "$DELAY"`. No Python editing is needed. The script locates its Python helper relative to its own directory.
 
-## 6. Run the Bash script
-
-First read the device status:
-
-```bash
-bash tuya_inching.sh status
-```
-
-Turn the relay OFF before programming, then:
+## 6. Interactive Bash menu
 
 ```bash
 bash tuya_inching.sh
 ```
 
-This is equivalent to `bash tuya_inching.sh set`. With DELAY=30, expected output:
+Enter the socket IP (default 192.168.1.222). The socket must already have a matching Tuya Local entry in the Home Assistant configuration. The script pings the socket, then reads its actual relay and DP44 state over TCP. A failed ping is a warning because ICMP can be blocked even when TCP works.
+
+Example menu after programming 30 seconds:
 
 ```text
-Current DP 44: ''
-Requested DP 44: AQAe
-Verified DP 44: AQAe
+=== TUYA LOCAL INCHING | 192.168.1.222 ===
+Relay: OFF
+Delay: ENABLED (30 seconds)
+DP 44: 'AQAe'
+
+1) Enable / change delay
+2) Disable delay (normal ON/OFF)
+3) Full device status
+4) Refresh
+0) Exit
+Choose:
 ```
 
-Read status again if needed. To change duration edit DELAY in Bash and run again with the relay OFF. To disable inching:
+Choose 1, enter seconds (default 30), and confirm with y. Choose 2 and confirm with y to disable. The menu reads the actual device status again after each operation. An unknown DP44 format is explicitly shown as UNKNOWN, not as disabled. The relay must be OFF before writing. Use a lamp to verify actual timing. The 16-bit range is 1–65535 seconds; device limits may be lower.
+
+Non-interactive commands remain available and use the IP and delay defaults in the Bash file:
 
 ```bash
+bash tuya_inching.sh status
+bash tuya_inching.sh set
 bash tuya_inching.sh disable
 ```
 
-The disable encoding is a candidate and must be physically tested. Python validates the duration, requires DP 44 and an OFF relay before writing, and verifies readback. It does not automatically roll back on failure. The wrapper and helper have not yet been tested together on the physical socket. Only the original direct 30-second programming test is confirmed.
+Update an existing clone using `git pull --ff-only`. The old no-argument command now opens the menu instead of writing automatically. Disable was confirmed by readback (AAAB); physical normal ON/OFF verification is still pending. The new menu still requires a physical test.
 
 ## 7. DP 44 encoding
 
@@ -149,8 +155,9 @@ Leave the old HA timer automation disabled to avoid interfering with the device 
 | Direct TinyTuya status, DP 44 initially empty | Passed |
 | Write AQAe and readback | Passed |
 | Automatic OFF after RF ON, HA stopped, IPv4 blocked | Passed (30 seconds configured) |
-| New Bash wrapper physical test | Pending |
-| Disable inching | Pending |
+| Original Bash wrapper | Passed — disable command and DP44 readback |
+| Interactive Bash menu | Pending physical test |
+| Disable inching | AAAB write/readback passed; physical normal ON/OFF test pending |
 | DP 44 operation without WiFi | Passed — RF ON followed by automatic OFF after 30 seconds |
 | DP 44 persistence after power loss | Passed — unplugged for 30 seconds, reconnected with WiFi disabled, automatic OFF still works |
 
@@ -158,7 +165,7 @@ Leave the old HA timer automation disabled to avoid interfering with the device 
 
 On 2026-12-08, the socket was tested with WiFi disabled and Home Assistant stopped. The 433 MHz remote activated the socket and the relay automatically switched OFF after 30 seconds. The socket was then unplugged for 30 seconds and reconnected with WiFi still disabled. The automatic OFF function continued to work, confirming that the DP 44 setting survives power loss. Once programmed, this tested socket needs only mains power and the paired RF remote. No WiFi, internet, phone app or Home Assistant is required for normal timed operation.
 
-The original direct Python programming test is verified; the Bash wrapper and disable command still require physical testing.
+The original direct Python programming test and Bash disable write/readback are verified. Physical verification of normal ON/OFF after disabling and testing the new interactive menu remain pending.
 
 ## References
 
