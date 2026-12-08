@@ -174,3 +174,7 @@ The original 30-second programming, normal ON/OFF after disabling, and the inter
 - [TinyTuya](https://github.com/jasonacox/tinytuya)
 
 Use only on devices you own, with a harmless test load. Not a safety-rated timer.
+
+## Read-only device explorer
+
+Run `bash tuya_explorer.sh` with Home Assistant stopped and the phone app closed. Accept the default IP or enter a different configured Tuya Local device. The menu provides reported DP status, experimental additional DP queries (1–140), live timestamped unsolicited reports, and device information without displaying credentials. Press Ctrl+C to end monitoring. Try single, double and triple RF presses, long presses, and the physical socket button. Compare reported DP changes. No control writes are sent. DP queries may be ignored by protocol 3.5; missing DPs and missed rapid transitions are not proof of absence. This tool cannot create custom firmware rules or prove that RF double-click events are supported. The existing inching scripts are unchanged. Explorer has not yet been tested on physical hardware.
