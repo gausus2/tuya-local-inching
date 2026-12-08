@@ -14,6 +14,7 @@ def main():
     p.add_argument('--config', type=Path, default=Path('/mnt/dietpi_userdata/homeassistant/.storage/core.config_entries'))
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument('--status', action='store_true')
+    mode.add_argument('--summary', action='store_true')
     mode.add_argument('--seconds', type=int, help='Auto OFF after ON (1–65535 seconds; device limits may vary)')
     mode.add_argument('--disable', action='store_true')
     args = p.parse_args()
@@ -34,6 +35,27 @@ def main():
             raise SystemExit('ERROR: Cannot verify DP 1 and DP 44')
         return dps
     dps = read()
+    if args.summary:
+        print('Relay:', 'ON' if dps['1'] else 'OFF')
+        value = dps['44']
+        if value == '':
+            print('Delay: DISABLED / not configured')
+        else:
+            try:
+                raw = base64.b64decode(value, validate=True)
+                if len(raw) != 3 or raw[0] not in (0, 1):
+                    raise ValueError('Unknown encoding')
+                seconds = int.from_bytes(raw[1:], 'big')
+                if raw[0] == 1 and seconds > 0:
+                    print(f'Delay: ENABLED ({seconds} seconds)')
+                elif raw[0] == 0:
+                    print('Delay: DISABLED')
+                else:
+                    print('Delay: UNKNOWN (zero enabled duration)')
+            except (ValueError, TypeError):
+                print('Delay: UNKNOWN (unsupported DP44 format)')
+        print('DP 44:', repr(value))
+        return
     print('Current DP 44:', repr(dps['44']))
     if args.status:
         print(json.dumps(dps, indent=2))
