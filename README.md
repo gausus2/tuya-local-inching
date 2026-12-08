@@ -1,34 +1,104 @@
 # Tuya Local Inching (DP 44)
 
-Configure a Tuya WiFi / 433 MHz smart socket to automatically switch OFF after being switched ON. The countdown runs inside the device, rather than in Home Assistant or Tuya Cloud. No firmware flashing is needed.
+Program a Tuya WiFi / 433 MHz smart socket to automatically switch OFF after being switched ON. The timer runs inside the device, not Home Assistant or Tuya Cloud. No firmware flashing is needed.
 
-## Confirmed test — 2026-12-08
+## 1. Tested hardware and software
 
-AliExpress WiFi/Bluetooth/433 MHz energy-monitoring socket; Tuya protocol 3.5, TCP 6668. DietPi Home Assistant Core 2026.8.3, make-all/tuya-local 2026.10.0, profile `smartplugv2_energyv2`, TinyTuya 1.20.0. DP 44 originally returned an empty string. Writing `AQAe` returned an acknowledgement and identical readback. A lamp switched on with the RF remote then switched off automatically, with Home Assistant stopped and outbound IPv4 blocked. Complete WiFi-free operation and persistence after power loss remain to be tested. This is **inching**, not delayed OFF following an OFF button press.
+- AliExpress WiFi 2.4 GHz / Bluetooth / 433 MHz energy-monitoring socket.
+- DietPi, Home Assistant Core 2026.8.3, HACS 2.0.5.
+- Tuya Local by make-all, version 2026.10.0 (2026.11.2 requires HA 2026.11).
+- Device profile: `smartplugv2_energyv2`.
+- TinyTuya 1.20.0, protocol 3.5, TCP 6668.
+- Example socket IP: 192.168.1.222; HA host: 192.168.1.115.
 
-## Setup
+## 2. Pair the socket
 
-1. Pair the socket in Tuya Smart or Smart Life (fast blinking EZ mode worked on the tested unit).
-2. Install [Tuya Local by make-all](https://github.com/make-all/tuya-local) via HACS. Select a release compatible with Home Assistant. Add integration, choose SmartLife cloud-assisted setup, authenticate in the app, select the socket and no gateway. The local key is retrieved automatically. The tested profile was `smartplugv2_energyv2`.
-3. Reserve the device IP in DHCP. Disable cloud and HA automations for this socket, close the phone app, and stop Home Assistant to avoid competing local connections. On DietPi: `systemctl stop home-assistant`.
-4. Test with a lamp only. Do not test on a router, heater or critical equipment. Turn the socket OFF before writing settings.
+1. Install Tuya Smart or Smart Life on the phone.
+2. Connect the phone to 2.4 GHz WiFi. Tested DD-WRT settings: N/G mixed, channel 6, HT20, WPA2-PSK AES, no TKIP.
+3. Put the socket into fast blinking EZ pairing mode (about two flashes per second). Slow blinking is AP mode; fast blinking solved pairing on this unit.
+4. Add the socket in the app and supply WiFi credentials. Verify the socket is in the router DHCP leases. Reserve its IP in DHCP.
+5. Pair the 433 MHz remote according to the device manual and verify normal ON/OFF with a lamp. Do not use critical equipment as a test load.
 
-## Usage on DietPi
+## 3. Install Tuya Local and retrieve the local key
 
-The script reads the existing Tuya Local entry from the HA configuration without printing credentials. Run with an account allowed to read that file. Never upload the configuration file or local key. Replace the example IP with your device IP.
+Do not confuse **Tuya Local (make-all)** with **LocalTuya (rospogrigio)** or the official cloud-based Tuya integration. No Tuya IoT developer subscription or API keys were needed in this test.
 
-```sh
-/opt/homeassistant/.venv/bin/python3 tuya_inching.py --ip 192.168.1.222 --status
-/opt/homeassistant/.venv/bin/python3 tuya_inching.py --ip 192.168.1.222 --seconds 30
-/opt/homeassistant/.venv/bin/python3 tuya_inching.py --ip 192.168.1.222 --seconds 5
-/opt/homeassistant/.venv/bin/python3 tuya_inching.py --ip 192.168.1.222 --disable
+1. Open HACS. If Tuya Local is absent, open the three-dot menu → Custom repositories.
+2. Add `https://github.com/make-all/tuya-local`, category Integration.
+3. Select Tuya Local → Download. Choose a compatible version (2026.10.0 for the tested HA Core 2026.8.3).
+4. Restart Home Assistant: `systemctl restart home-assistant`.
+5. Settings → Devices & services → Add integration → Tuya Local.
+6. Select SmartLife cloud-assisted device setup (also works with Tuya Smart), authenticate using the app/QR workflow, select the socket and gateway None.
+7. Check auto-filled host, device ID, local key and protocol version (3.5 on this unit). Close the phone app before connecting.
+8. Submit, select Energy monitoring smartplug (`smartplugv2_energyv2`), and assign a name.
+9. Verify local ON/OFF and RF status updates. Download diagnostics if needed; redact keys before sharing. Look for DP 44 in cached_state. It was initially an empty string on this unit.
+
+The local key is stored in HA's `.storage/core.config_entries`. The script retrieves it automatically and does not print it. Do not delete or re-pair the device in the app unnecessarily; re-pairing may change the key.
+
+## 4. Prepare programming on DietPi
+
+Disable any Tuya Cloud and Home Assistant timer automations for this socket. Close the Tuya phone app. Stop HA to avoid competing LAN connections (this temporarily stops all HA automations):
+
+```bash
+systemctl stop home-assistant
+/opt/homeassistant/.venv/bin/python3 -c 'import tinytuya; print(tinytuya.__version__)'
+ls -l /mnt/dietpi_userdata/homeassistant/.storage/core.config_entries
 ```
 
-Use `--config /path/to/.storage/core.config_entries` for a different HA installation. The script requires TinyTuya (tested version 1.20.0). The 16-bit time field allows 1–65535 seconds, but actual firmware limits may be lower. Only the 30-second encoding has been verified on the device; disable and other durations require physical testing. The script refuses to write if the relay is ON or DP44 is absent; it verifies readback after writing. No automatic rollback is attempted.
+TinyTuya is already installed by the tested Tuya Local integration. If missing, install requirements into a separate Python virtual environment and change PYTHON in the Bash script. Never upload the HA config file or keys.
 
-## Encoding
+## 5. Download and configure
 
-DP 44 is a Base64 string encoding three bytes: enable/channel byte (01 for the tested single channel), then a big-endian 16-bit duration in seconds.
+```bash
+git clone https://github.com/gausus2/tuya-local-inching.git
+cd tuya-local-inching
+nano tuya_inching.sh
+```
+
+Private repository access requires GitHub authentication. All editable settings are at the top of the Bash script:
+
+```bash
+IP="192.168.1.222"
+DELAY=30   # Seconds from ON to automatic OFF
+PYTHON="/opt/homeassistant/.venv/bin/python3"
+CONFIG="/mnt/dietpi_userdata/homeassistant/.storage/core.config_entries"
+```
+
+Change DELAY and IP as required. Bash passes the value of DELAY to Python as `--seconds "$DELAY"`. No Python editing is needed. The script locates its Python helper relative to its own directory.
+
+## 6. Run the Bash script
+
+First read the device status:
+
+```bash
+bash tuya_inching.sh status
+```
+
+Turn the relay OFF before programming, then:
+
+```bash
+bash tuya_inching.sh
+```
+
+This is equivalent to `bash tuya_inching.sh set`. With DELAY=30, expected output:
+
+```text
+Current DP 44: ''
+Requested DP 44: AQAe
+Verified DP 44: AQAe
+```
+
+Read status again if needed. To change duration edit DELAY in Bash and run again with the relay OFF. To disable inching:
+
+```bash
+bash tuya_inching.sh disable
+```
+
+The disable encoding is a candidate and must be physically tested. Python validates the duration, requires DP 44 and an OFF relay before writing, and verifies readback. It does not automatically roll back on failure. The wrapper and helper have not yet been tested together on the physical socket. Only the original direct 30-second programming test is confirmed.
+
+## 7. DP 44 encoding
+
+Three bytes: enable/channel byte (01 for the tested single channel), followed by big-endian 16-bit seconds, encoded in Base64.
 
 | Duration | Hex | Base64 |
 |---|---|---|
@@ -38,24 +108,53 @@ DP 44 is a Base64 string encoding three bytes: enable/channel byte (01 for the t
 | 60 s | 01 00 3C | AQA8 |
 | Disable (candidate) | 00 00 01 | AAAB |
 
-DP 9 is the ordinary countdown, not necessarily a reusable rule. Other models may use different DP numbers or formats.
+The field supports 1–65535 seconds, but actual firmware limits may be lower. DP 9 is the ordinary countdown; DP 44 is the reusable inching setting. This is **automatic OFF after ON**, not delayed OFF after an OFF button press. Other models may use different formats.
 
-## Offline verification
+## 8. Offline verification
 
-On DD-WRT, for the test device only (replace IP as needed):
+On DD-WRT, for this socket only, with the appropriate IP:
 
-```sh
+```bash
 iptables -I FORWARD 1 -s 192.168.1.222 -j DROP
 iptables -vnL FORWARD --line-numbers
+tcpdump -ni any host 192.168.1.222
 ```
 
-This blocks forwarded IPv4 traffic from the socket, not all possible IPv6 or local DNS traffic. Test RF activation repeatedly. Disable WiFi and repeat, then unplug/reconnect the socket and repeat without WiFi. Be aware that the tested device's initial state was ON; consider setting it to OFF separately before power-cycle testing. Remove the temporary firewall rule if desired:
+This blocks forwarded IPv4 traffic, not necessarily IPv6 or local DNS. Local TCP 6668 remains available on the same LAN. Do not block the entire network.
 
-```sh
+1. With HA stopped, switch ON with the RF remote. Confirm the lamp goes OFF after DELAY seconds. Repeat.
+2. Disable the socket's WiFi network and repeat.
+3. Unplug the socket, reconnect it without WiFi and repeat to verify persistence. The tested initial state was ON; consider setting it OFF separately before power cycling.
+4. Restore WiFi when needed for programming. Remove the temporary firewall rule if desired:
+
+```bash
 iptables -D FORWARD -s 192.168.1.222 -j DROP
 ```
 
-Restart HA if needed: `systemctl start home-assistant`. Leave the old HA timer automation disabled to avoid interference.
+Restart Home Assistant when finished:
+
+```bash
+systemctl start home-assistant
+```
+
+Leave the old HA timer automation disabled to avoid interfering with the device timer.
+
+## 9. Confirmed results — 2026-12-08
+
+| Test | Result |
+|---|---|
+| Tuya Local setup without developer account | Passed |
+| Local TCP 6668 communication with cloud blocked | Passed |
+| RF ON/OFF without HA | Passed |
+| Direct TinyTuya status, DP 44 initially empty | Passed |
+| Write AQAe and readback | Passed |
+| Automatic OFF after RF ON, HA stopped, IPv4 blocked | Passed (30 seconds configured) |
+| New Bash wrapper physical test | Pending |
+| Disable inching | Pending |
+| DP 44 operation without WiFi | Pending |
+| DP 44 persistence after power loss | Pending |
+
+Earlier HA-controlled 5-second timing survived a socket power cycle, but that is not proof that the new DP 44 setting persists.
 
 ## References
 
@@ -63,4 +162,4 @@ Restart HA if needed: `systemctl start home-assistant`. Leave the old HA timer a
 - [Similar 433 MHz device, issue #947](https://github.com/make-all/tuya-local/issues/947)
 - [TinyTuya](https://github.com/jasonacox/tinytuya)
 
-Use only on devices you own and test with a harmless load. This is not a safety-rated timer.
+Use only on devices you own, with a harmless test load. Not a safety-rated timer.
