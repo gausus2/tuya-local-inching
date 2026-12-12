@@ -83,18 +83,68 @@ ask_delay() {
     done
 }
 
+HA_STOPPED_BY_SCRIPT=0
+
+restore_ha() {
+    local rc=$? answer
+    trap - EXIT
+    if (( HA_STOPPED_BY_SCRIPT )); then
+        echo
+        if read -r -p "Start Home Assistant again? [n/Y]: " answer; then
+            if [[ -z "$answer" || "$answer" =~ ^[yY]$ ]]; then
+                if systemctl start home-assistant; then
+                    echo "Home Assistant started."
+                else
+                    echo "Failed to start Home Assistant. Run: systemctl start home-assistant" >&2
+                    (( rc != 0 )) || rc=1
+                fi
+            else
+                echo "Home Assistant remains stopped."
+            fi
+        else
+            echo "Home Assistant remains stopped. Run: systemctl start home-assistant" >&2
+        fi
+    fi
+    exit "$rc"
+}
+
+check_ha() {
+    local answer
+    if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet home-assistant; then
+        echo "Home Assistant detected: RUNNING"
+        echo "Stopping Home Assistant temporarily stops all its automations."
+        read -r -p "Stop Home Assistant? [n/Y]: " answer || exit 1
+        if [[ -z "$answer" || "$answer" =~ ^[yY]$ ]]; then
+            if systemctl stop home-assistant; then
+                HA_STOPPED_BY_SCRIPT=1
+                echo "Home Assistant stopped."
+            else
+                echo "Unable to stop Home Assistant. Check permissions." >&2
+                exit 1
+            fi
+        else
+            echo "Home Assistant remains running. Discovery or local connections may fail."
+        fi
+    fi
+}
+
+trap restore_ha EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 case "${1:-menu}" in
-    set)     check_ping; prepare_credentials; run_python --seconds "$DELAY"; exit ;;
-    status)  check_ping; prepare_credentials; run_python --status; exit ;;
-    disable) check_ping; prepare_credentials; run_python --disable; exit ;;
+    set)     check_ha; check_ping; prepare_credentials; run_python --seconds "$DELAY"; exit ;;
+    status)  check_ha; check_ping; prepare_credentials; run_python --status; exit ;;
+    disable) check_ha; check_ping; prepare_credentials; run_python --disable; exit ;;
     menu) ;;
     *) echo "Usage: bash $0 [menu|set|status|disable]" >&2; exit 2 ;;
 esac
 
 echo "=== TUYA SET LOCAL DELAY ==="
 echo "WiFi is needed for programming only."
-echo "If running, stop Home Assistant and close the Tuya app before programming."
+echo "Close the Tuya app before programming."
 echo "Use a lamp for testing. Relay must be OFF before changes."
+check_ha
 # Reuse the standalone scanner; progress goes to the terminal, selection data to stdout.
 discovered=""
 if discovered=$("$PYTHON" - "$SCRIPT_DIR/scanner" <<'PY'
