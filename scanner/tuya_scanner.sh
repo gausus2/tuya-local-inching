@@ -14,4 +14,4 @@ fi
 echo "=== TUYA NETWORK DISCOVERY ==="
 echo "Local UDP discovery; no Home Assistant or local key required."
 echo "Use only on your own or authorized LAN."
-exec "$PY" -m tinytuya scan
+exec "$PY" "$PWD/tuya_scanner.py"
