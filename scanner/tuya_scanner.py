@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import getpass
 import ipaddress
 import json
 import re
@@ -7,6 +8,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+import tinytuya
 
 MAC = re.compile(r"^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$", re.I)
 
@@ -85,12 +87,102 @@ def show(devices):
     print("-" * 65)
     print(f"Found: {len(devices)} devices (current scan)")
 
+HA_CONFIG = Path("/mnt/dietpi_userdata/homeassistant/.storage/core.config_entries")
+
+def find_key(device_id):
+    # Match by device ID, never just by an IP that could have changed.
+    try:
+        entries = json.loads(HA_CONFIG.read_text())["data"]["entries"]
+    except (OSError, ValueError, KeyError):
+        return ""
+    keys = set()
+    for entry in entries:
+        data = entry.get("data", {})
+        candidates = []
+        if entry.get("domain") == "tuya_local":
+            candidates.append(data)
+        elif entry.get("domain") == "localtuya":
+            item = data.get("devices", {}).get(device_id, {})
+            if isinstance(item, dict):
+                candidates.append(dict(item, device_id=device_id))
+        for item in candidates:
+            if item.get("device_id") == device_id and item.get("local_key"):
+                keys.add(item["local_key"])
+    return next(iter(keys)) if len(keys) == 1 else ""
+
+def identify(devices):
+    if not devices:
+        print("Scan first.")
+        return
+    print("\nUse only your own smartplugs with a harmless test load (lamp).")
+    print("Never switch a router, medical equipment or other critical load.")
+    for i, item in enumerate(devices, 1):
+        print(f'{i}) {item["ip"]} | {item["mac"] or "-"}')
+    choice = input("Select device (0 = back): ").strip()
+    if choice == "0":
+        return
+    if not choice.isdigit() or not 1 <= int(choice) <= len(devices):
+        print("Invalid selection.")
+        return
+    item = devices[int(choice) - 1]
+    device_id = item["device_id"] or input("Device ID: ").strip()
+    if not device_id:
+        print("Device ID required.")
+        return
+    key = find_key(device_id)
+    if key:
+        print("Local Key found in Home Assistant configuration.")
+    else:
+        key = getpass.getpass("Local Key (hidden, not saved): ")
+    if not key:
+        print("Local Key required.")
+        return
+    version = float(item["version"])
+    if version not in (3.3, 3.4, 3.5):
+        print("Unsupported version for identification.")
+        return
+    device = tinytuya.OutletDevice(device_id, item["ip"], key)
+    device.set_version(version)
+    device.set_socketTimeout(5)
+    def read():
+        result = device.status()
+        state = result.get("dps", {}).get("1") if isinstance(result, dict) else None
+        if type(state) is not bool:
+            raise RuntimeError("Cannot verify DP 1; no further commands sent. Check key and competing connections.")
+        return state
+    try:
+        state = read()
+        print(f'IP: {item["ip"]} | Relay: {"ON" if state else "OFF"}')
+        if input("Confirm this is a safe test load (type YES): ").strip() != "YES":
+            return
+        while True:
+            command = input("1) ON  2) OFF  3) Read status  0) Back: ").strip()
+            if command == "0":
+                break
+            if command in ("1", "2"):
+                wanted = command == "1"
+                response = device.set_value(1, wanted)
+                if isinstance(response, dict) and ("Error" in response or "Err" in response):
+                    print("Command not acknowledged; checking actual state.")
+                time.sleep(0.3)
+                state = read()
+                print("Relay:", "ON" if state else "OFF")
+                if state != wanted:
+                    print("Requested state not verified (check inching or physical switch).")
+            elif command == "3":
+                print("Relay:", "ON" if read() else "OFF")
+            else:
+                print("Unknown choice.")
+    finally:
+        device.close()
+        print("Relay left in its current state. Inching settings unchanged.")
+
 def main():
     devices = []
     scanned = False
     while True:
         print("\n=== TUYA NETWORK SCANNER ===")
-        print("1) Scan network\n2) Continuous discovery\n3) Device details\n4) Export JSON\n0) Exit")
+        print("1) Scan network\n2) Continuous discovery\n3) Device details\n4) Export JSON\n5) Identify device (ON/OFF)\n0) Exit")
         try:
             choice = input("Choose: ").strip()
             if choice == "0":
@@ -110,6 +202,8 @@ def main():
                     continue
                 show(devices)
                 print(json.dumps(devices, indent=2))
+            elif choice == "5":
+                identify(devices)
             elif choice == "4":
                 if not scanned:
                     print("Scan first.")
