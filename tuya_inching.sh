@@ -101,27 +101,53 @@ done
 check_ping
 prepare_credentials
 
+relay_warning() {
+    if [[ -t 1 ]]; then
+        printf '\033[1;5;31mWARNING: Relay is ON! Switch it OFF before programming.\033[0m\n'
+    else
+        echo 'WARNING: Relay is ON! Switch it OFF before programming.'
+    fi
+}
+
 while true; do
     echo
     echo "=== TUYA LOCAL INCHING | $IP ==="
-    if ! run_python --summary; then
+    if ! summary=$(run_python --summary); then
         echo "Cannot read current settings. Check WiFi, IP, local key and competing connections."
         exit 1
     fi
+    printf '%s\n' "$summary"
+    relay_off=0
+    if grep -qx 'Relay: OFF' <<< "$summary"; then
+        relay_off=1
+    fi
     echo
-    echo "1) Enable / change delay"
-    echo "2) Disable delay (normal ON/OFF)"
+    if (( relay_off )); then
+        echo "1) Enable / change delay"
+        echo "2) Disable delay (normal ON/OFF)"
+    else
+        relay_warning
+        if [[ -t 1 ]]; then
+            printf '\033[2m1) Enable / change delay [LOCKED]\n2) Disable delay [LOCKED]\033[0m\n'
+        else
+            echo "1) Enable / change delay [LOCKED]"
+            echo "2) Disable delay [LOCKED]"
+        fi
+        echo "Switch relay OFF and select 4 to refresh."
+    fi
     echo "3) Full device status"
     echo "4) Refresh"
     echo "0) Exit"
     read -r -p "Choose: " choice || exit 0
     case "$choice" in
-        1) ask_delay || exit 0
+        1) if (( ! relay_off )); then relay_warning; continue; fi
+           ask_delay || exit 0
            read -r -p "Program automatic OFF after $DELAY seconds? [y/N]: " confirm || exit 0
            if [[ "$confirm" =~ ^[yY]$ ]]; then
                run_python --seconds "$DELAY" || echo "Programming failed; check status before retrying."
            fi ;;
-        2) read -r -p "Disable automatic OFF? [y/N]: " confirm || exit 0
+        2) if (( ! relay_off )); then relay_warning; continue; fi
+           read -r -p "Disable automatic OFF? [y/N]: " confirm || exit 0
            if [[ "$confirm" =~ ^[yY]$ ]]; then
                run_python --disable || echo "Programming failed; check status before retrying."
            fi ;;
