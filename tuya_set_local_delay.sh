@@ -242,6 +242,7 @@ while true; do
     fi
     echo "3) Full device status"
     echo "4) Refresh"
+    echo "5) Identify device (ON/OFF)"
     echo "0) Exit"
     read -r -p "Choose: " choice || exit 0
     case "$choice" in
@@ -258,6 +259,7 @@ while true; do
            fi ;;
         3) run_python --status || echo "Status failed." ;;
         4) ;;
+        5) run_python --identify || echo "Identification failed; check actual relay status." ;;
         0) exit 0 ;;
         *) echo "Invalid selection." ;;
     esac
