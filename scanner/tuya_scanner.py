@@ -25,15 +25,36 @@ def neighbor(ip):
     return ""
 
 def scan():
-    print("Scanning local network (about 18 seconds)...", flush=True)
     # Isolate scans from any saved credentials or old snapshots.
     with tempfile.TemporaryDirectory() as directory:
-        result = subprocess.run([sys.executable, "-m", "tinytuya", "scan"],
-                                cwd=directory, capture_output=True, text=True)
+        log = Path(directory) / "discovery.log"
+        start = time.monotonic()
+        found = set()
+        with log.open("w") as output:
+            process = subprocess.Popen(
+                [sys.executable, "-u", "-m", "tinytuya", "scan"],
+                cwd=directory, stdout=output, stderr=subprocess.STDOUT)
+            try:
+                while True:
+                    report = log.read_text(errors="replace")
+                    found.update(re.findall(r"Address\s*=\s*(\d+\.\d+\.\d+\.\d+)", report))
+                    elapsed = int(time.monotonic() - start)
+                    print(f"\rDiscovery: {len(found)} devices | {elapsed} sec", end="", flush=True)
+                    if process.poll() is not None:
+                        break
+                    time.sleep(0.2)
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait()
+                print()
         snapshot = Path(directory) / "snapshot.json"
-        if result.returncode or not snapshot.exists():
-            print(result.stdout)
-            print(result.stderr, file=sys.stderr)
+        if process.returncode or not snapshot.exists():
+            print(log.read_text(errors="replace"))
             raise RuntimeError("Discovery did not produce a fresh snapshot")
         raw = json.loads(snapshot.read_text())
     devices = {}
