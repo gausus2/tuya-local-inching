@@ -147,6 +147,18 @@ def identify(devices):
     device = tinytuya.OutletDevice(device_id, item["ip"], key)
     device.set_version(version)
     device.set_socketTimeout(5)
+    identify_relay(device, item["ip"])
+
+def identify_relay(device, ip, terminal=None):
+    def ask(prompt):
+        if terminal is None:
+            return input(prompt)
+        print(prompt, end="", flush=True)
+        value = terminal.readline()
+        if not value:
+            raise EOFError("Terminal input closed")
+        return value.rstrip("\n")
+    print("Use only a harmless test load (lamp). Never switch critical equipment.")
     def read():
         result = device.status()
         state = result.get("dps", {}).get("1") if isinstance(result, dict) else None
@@ -155,11 +167,11 @@ def identify(devices):
         return state
     try:
         state = read()
-        print(f'IP: {item["ip"]} | Relay: {"ON" if state else "OFF"}')
-        if input("Confirm this is a safe test load (type YES): ").strip() != "YES":
+        print(f'IP: {ip} | Relay: {"ON" if state else "OFF"}')
+        if ask("Confirm this is a safe test load (type YES): ").strip() != "YES":
             return
         while True:
-            command = input("1) ON  2) OFF  3) Read status  0) Back: ").strip()
+            command = ask("1) ON  2) OFF  3) Read status  0) Back: ").strip()
             if command == "0":
                 break
             if command in ("1", "2"):
