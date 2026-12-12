@@ -30,7 +30,7 @@ git pull --ff-only
 bash setup_tuya_local.sh
 ```
 
-The installer clones the pinned make-all release (2026.10.0), checks its manifest, backs up any previous integration directory, installs it under `custom_components/tuya_local`, and starts Home Assistant. It warns about OverlayFS. Existing device configuration is left untouched. Continue with step 5 below to authorize and add the device. QR authorization still requires user interaction. Home Assistant handles integration dependencies on setup.
+The installer asks for the make-all release version (default 2026.10.0, tested with HA Core 2026.8.3) and clones that release, checks its manifest, backs up any previous integration directory, installs it under `custom_components/tuya_local`, and starts Home Assistant. Existing device configuration is left untouched. Continue with step 5 below to authorize and add the device. QR authorization still requires user interaction. Home Assistant handles integration dependencies on setup.
 
 **Alternative HACS installation:**
 
