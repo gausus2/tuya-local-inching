@@ -15,7 +15,7 @@ Program a Tuya WiFi / 433 MHz smart socket to automatically switch OFF after bei
 
 1. Install Tuya Smart or Smart Life on the phone.
 2. Connect the phone to 2.4 GHz WiFi. Tested DD-WRT settings: N/G mixed, channel 6, HT20, WPA2-PSK AES, no TKIP.
-3. Put the socket into fast blinking EZ pairing mode (about two flashes per second). Slow blinking is AP mode; fast blinking solved pairing on this unit.
+3. Follow the device's user manual to enter pairing mode. On the tested socket, press and hold the physical power button for approximately 5–6 seconds until the indicator starts blinking rapidly. Fast blinking (about two flashes per second) indicates EZ pairing mode; slow blinking indicates AP mode. Fast blinking solved pairing on this unit.
 4. Add the socket in the app and supply WiFi credentials. Verify the socket is in the router DHCP leases. Reserve its IP in DHCP.
 5. Pair the 433 MHz remote according to the device manual and verify normal ON/OFF with a lamp. Do not use critical equipment as a test load.
 
