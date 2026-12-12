@@ -23,26 +23,36 @@ Program a Tuya WiFi / 433 MHz smart socket to automatically switch OFF after bei
 
 Do not confuse **Tuya Local (make-all)** with **LocalTuya (rospogrigio)** or the official cloud-based Tuya integration. No Tuya IoT developer subscription or API keys were needed in this test.
 
-**Terminal installation (DietPi, no HACS required):**
+### Option A — Automated terminal installation (DietPi, no HACS)
 
 ```bash
-git pull --ff-only
+git clone https://github.com/gausus2/tuya-local-inching.git
+cd tuya-local-inching
 bash setup_tuya_local.sh
 ```
 
-The installer asks for the make-all release version (default 2026.10.0, tested with HA Core 2026.8.3) and clones that release, checks its manifest, backs up any previous integration directory, installs it under `custom_components/tuya_local`, and starts Home Assistant. Existing device configuration is left untouched. Continue with step 5 below to authorize and add the device. QR authorization still requires user interaction. Home Assistant handles integration dependencies on setup.
+For an existing clone, use `git pull --ff-only` instead of cloning again.
 
-**Alternative HACS installation:**
+The installer fetches the three latest stable releases from the upstream GitHub Releases API at runtime. Select a numbered release, enter a version manually, or press Enter for **2026.10.0**, tested with HA Core 2026.8.3. If the lookup fails, default and manual selection remain available. Newer releases may require newer Home Assistant versions; check the upstream release notes before selecting one.
+
+The script checks the downloaded manifest, backs up any existing integration directory, installs the selected version under `custom_components/tuya_local`, and starts Home Assistant. Existing device configuration is left untouched. Home Assistant handles integration dependencies on setup.
+
+### Option B — Manual installation using HACS
 
 1. Open HACS. If Tuya Local is absent, open the three-dot menu → Custom repositories.
 2. Add `https://github.com/make-all/tuya-local`, category Integration.
 3. Select Tuya Local → Download. Choose a compatible version (2026.10.0 for the tested HA Core 2026.8.3).
 4. Restart Home Assistant: `systemctl restart home-assistant`.
-5. Settings → Devices & services → Add integration → Tuya Local.
-6. Select SmartLife cloud-assisted device setup (also works with Tuya Smart), authenticate using the app/QR workflow, select the socket and gateway None.
-7. Check auto-filled host, device ID, local key and protocol version (3.5 on this unit). Close the phone app before connecting.
-8. Submit, select Energy monitoring smartplug (`smartplugv2_energyv2`), and assign a name.
-9. Verify local ON/OFF and RF status updates. Download diagnostics if needed; redact keys before sharing. Look for DP 44 in cached_state. It was initially an empty string on this unit.
+
+### Device setup — required after either installation method
+
+1. Settings → Devices & services → Add integration → Tuya Local.
+2. Select SmartLife cloud-assisted device setup (also works with Tuya Smart), authenticate using the app/QR workflow, select the socket and gateway None.
+3. Check auto-filled host, device ID, local key and protocol version (3.5 on this unit). Close the phone app before connecting.
+4. Submit, select Energy monitoring smartplug (`smartplugv2_energyv2`), and assign a name.
+5. Verify local ON/OFF and RF status updates. Download diagnostics if needed; redact keys before sharing. Look for DP 44 in cached_state. It was initially an empty string on this unit.
+
+QR authorization still requires user interaction. The installation script does not pair or reset devices.
 
 The local key is stored in HA's `.storage/core.config_entries`. The script retrieves it automatically and does not print it. Do not delete or re-pair the device in the app unnecessarily; re-pairing may change the key.
 
