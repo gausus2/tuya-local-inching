@@ -9,20 +9,17 @@ DEST="$HA_DIR/custom_components/tuya_local"
 
 [[ $EUID == 0 ]] || { echo "Run as root."; exit 1; }
 [[ -d "$HA_DIR/.storage" && -x "$HA_PYTHON" ]] || { echo "Home Assistant installation not found."; exit 1; }
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-for cmd in git systemctl findmnt stat; do
+for cmd in git systemctl stat; do
     command -v "$cmd" >/dev/null || { echo "Missing: $cmd"; exit 1; }
 done
 echo "=== SETUP TUYA LOCAL (make-all) ==="
-echo "Version: $VERSION"
 echo "Home Assistant: $HA_DIR"
-findmnt -T "$HA_DIR"
-findmnt -T "$HA_PYTHON"
-if [[ "$(findmnt -n -o FSTYPE -T "$HA_DIR")" == overlay || "$(findmnt -n -o FSTYPE -T "$HA_PYTHON")" == overlay ]]; then
-    echo "WARNING: OverlayFS detected. Changes may disappear after reboot."
-    read -r -p "Continue anyway (type YES)? " answer
-    [[ "$answer" == YES ]] || exit 1
+if [[ -t 0 ]]; then
+    read -r -p "Tuya Local version [$VERSION]: " selected
+    VERSION="${selected:-$VERSION}"
 fi
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid version (expected YYYY.M.P)."; exit 1; }
+echo "Version: $VERSION"
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 git clone --depth 1 --branch "$VERSION" https://github.com/make-all/tuya-local.git "$work/source"
