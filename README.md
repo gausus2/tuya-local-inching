@@ -46,8 +46,16 @@ The script checks the downloaded manifest, backs up any existing integration dir
 
 ### Device setup — required after either installation method
 
-1. Settings → Devices & services → Add integration → Tuya Local.
-2. Select SmartLife cloud-assisted device setup (also works with Tuya Smart), authenticate using the app/QR workflow, select the socket and gateway None.
+1. In Home Assistant, open **Settings → Devices & services → Add integration**, search for **Tuya Local** (make-all), and select it.
+2. In the **Configure your Tuya Local device** dialog, under **Setup choice**, select the first option, **SmartLife cloud-assisted device setup.**, and click **Next**. The three available options are:
+
+   | Setup choice | When to use |
+   |---|---|
+   | SmartLife cloud-assisted device setup. | Recommended: retrieve device connection information using your Tuya Smart / Smart Life account. |
+   | Manually provide device connection information. | Use when you already have the device ID, IP address and local key. |
+   | SmartLife cloud-assisted device setup with fresh login. | Use if an existing cloud login is invalid or you need to authenticate again. |
+
+   Follow the app/QR authorization prompts, select the socket and gateway None. Do not reset or re-pair the socket.
 3. Check auto-filled host, device ID, local key and protocol version (3.5 on this unit). Close the phone app before connecting.
 4. Submit, select Energy monitoring smartplug (`smartplugv2_energyv2`), and assign a name.
 5. Verify local ON/OFF and RF status updates. Download diagnostics if needed; redact keys before sharing. Look for DP 44 in cached_state. It was initially an empty string on this unit.
