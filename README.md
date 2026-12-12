@@ -55,10 +55,13 @@ The script checks the downloaded manifest, backs up any existing integration dir
    | Manually provide device connection information. | Use when you already have the device ID, IP address and local key. |
    | SmartLife cloud-assisted device setup with fresh login. | Use if an existing cloud login is invalid or you need to authenticate again. |
 
-   Follow the app/QR authorization prompts, select the socket and gateway None. Do not reset or re-pair the socket.
-3. Check auto-filled host, device ID, local key and protocol version (3.5 on this unit). Close the phone app before connecting.
-4. Submit, select Energy monitoring smartplug (`smartplugv2_energyv2`), and assign a name.
-5. Verify local ON/OFF and RF status updates. Download diagnostics if needed; redact keys before sharing. Look for DP 44 in cached_state. It was initially an empty string on this unit.
+3. Scan the displayed QR code using the Tuya Smart / Smart Life app and authorize access to your account. Do not reset or re-pair the socket.
+4. In **Choose the device to add**, select the smart socket from **Choose device**. Set **Choose gateway** to **None** for a directly connected WiFi socket, then click **Next**.
+5. In **Configure your Tuya Local device**, check the auto-filled Device ID, IP address or hostname, Local key and Protocol version. For the tested socket, the IP is `192.168.1.222` and the protocol is `3.5`. Leave **Poll only** unchecked and the sub-device field empty for this direct WiFi socket. Close the phone app and click **Submit**. Never share screenshots containing the local key.
+6. If prompted, select Energy monitoring smartplug (`smartplugv2_energyv2`) and assign a name.
+7. Open the resulting Tuya Local device page and test local ON/OFF using a lamp. Check the diagnostic readings for current, power and voltage. Download diagnostics if needed; redact keys before sharing. Look for DP 44 in cached_state. It was initially an empty string on this unit.
+
+The terminal installer, QR authorization, device setup and local ON/OFF were successfully retested on DietPi on 2026-12-12.
 
 QR authorization still requires user interaction. The installation script does not pair or reset devices.
 
@@ -75,6 +78,38 @@ ls -l /mnt/dietpi_userdata/homeassistant/.storage/core.config_entries
 ```
 
 TinyTuya is already installed by the tested Tuya Local integration. If missing, install requirements into a separate Python virtual environment and change PYTHON in the Bash script. Never upload the HA config file or keys.
+
+### Discover Tuya devices using Home Assistant's Python environment
+
+After adding a device through Tuya Local, TinyTuya should be installed in the HA virtual environment. On DietPi, run as root:
+
+```bash
+systemctl stop home-assistant
+/opt/homeassistant/.venv/bin/python3 -m tinytuya scan
+systemctl start home-assistant
+```
+
+Stop HA first: it may already occupy a UDP discovery port, causing `OSError: [Errno 98] Address already in use`. Stopping HA temporarily stops all its automations. Restart it after scanning, including if scanning fails or is interrupted.
+
+TinyTuya 1.20.0 scans UDP ports 6666, 6667 and 7000 for approximately 18 seconds. Discovery does not require a Local Key; the message `DEVICE KEY required to poll for status` is expected when no key is available and does not mean discovery failed.
+
+Tested again on 2026-12-12:
+
+| IP | Protocol | Product ID |
+|---|---|---|
+| 192.168.1.206 | 3.3 | keyjcr45yfptp7h7 |
+| 192.168.1.222 | 3.5 | keykmm3rjyqy5r8p |
+| 192.168.1.248 | 3.3 | keyjcr45yfptp7h7 |
+
+If Python reports `No module named tinytuya`, complete Tuya Local setup or use the standalone scanner below. Router WAN blocking is not required for discovery.
+
+### Standalone scanner (without Home Assistant)
+
+```bash
+bash scanner/tuya_scanner.sh
+```
+
+The scanner creates its own virtual environment. See [scanner/README.md](scanner/README.md). If HA is running on the same host and occupies a discovery port, stop HA temporarily before scanning and restart it afterward. Do not publish generated snapshots or credentials.
 
 ## 5. Download and configure
 
