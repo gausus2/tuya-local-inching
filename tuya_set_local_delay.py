@@ -8,6 +8,7 @@ import getpass
 import time
 from pathlib import Path
 import tinytuya
+from scanner.tuya_scanner import identify_relay
 
 
 def main():
@@ -18,6 +19,7 @@ def main():
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument('--status', action='store_true')
     mode.add_argument('--summary', action='store_true')
+    mode.add_argument('--identify', action='store_true')
     mode.add_argument('--seconds', type=int, help='Auto OFF after ON (1–65535 seconds; device limits may vary)')
     mode.add_argument('--disable', action='store_true')
     args = p.parse_args()
@@ -48,6 +50,11 @@ def main():
     device = tinytuya.OutletDevice(device_id, args.ip, key)
     device.set_version(float(version))
     device.set_socketTimeout(5)
+    if args.identify:
+        # Manual credentials may arrive via stdin, so read commands from the terminal.
+        with open('/dev/tty', 'r') as terminal:
+            identify_relay(device, args.ip, terminal=terminal)
+        return
     def read():
         result = device.status()
         dps = result.get('dps', {})
