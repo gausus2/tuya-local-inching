@@ -4,14 +4,53 @@ set -euo pipefail
 # === USER SETTINGS ===
 IP="192.168.1.222"
 DELAY=30   # Default seconds from ON to automatic OFF
-PYTHON="/opt/homeassistant/.venv/bin/python3"
-CONFIG="/mnt/dietpi_userdata/homeassistant/.storage/core.config_entries"
+CONFIG="${CONFIG:-/mnt/dietpi_userdata/homeassistant/.storage/core.config_entries}"
 # =====================
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
+PYTHON="${PYTHON:-$SCRIPT_DIR/.venv/bin/python}"
+if [[ ! -x "$PYTHON" ]]; then
+    python3 -m venv "$SCRIPT_DIR/.venv" || { echo "Install python3-venv and retry."; exit 1; }
+fi
+if ! "$PYTHON" -c 'import tinytuya; assert tinytuya.__version__ == "1.20.0"' 2>/dev/null; then
+    "$PYTHON" -m pip install -r "$SCRIPT_DIR/requirements.txt"
+fi
+
+manual=0
+prepare_credentials() {
+    if "$PYTHON" - "$CONFIG" "$IP" <<'PY'
+import json, sys
+try:
+    with open(sys.argv[1]) as f:
+        entries = json.load(f)["data"]["entries"]
+    matches = [e["data"] for e in entries if e.get("domain") == "tuya_local" and e.get("data", {}).get("host") == sys.argv[2]]
+    ok = len(matches) == 1 and matches[0].get("device_id") and matches[0].get("local_key")
+except (OSError, ValueError, KeyError):
+    ok = False
+sys.exit(0 if ok else 1)
+PY
+    then
+        echo "Local Key found in Home Assistant configuration."
+    else
+        echo "No matching HA credentials. Enter device information manually."
+        read -r -p "Device ID: " DEVICE_ID || exit 1
+        read -r -p "Protocol version [3.5]: " PROTOCOL || exit 1
+        PROTOCOL=${PROTOCOL:-3.5}
+        read -r -s -p "Local Key (hidden, not saved): " LOCAL_KEY || exit 1
+        echo
+        [[ -n "$DEVICE_ID" && -n "$LOCAL_KEY" && "$PROTOCOL" =~ ^3\.[345]$ ]] || { echo "Invalid credentials."; exit 1; }
+        manual=1
+    fi
+}
+
 run_python() {
-    "$PYTHON" "$SCRIPT_DIR/tuya_inching.py" --ip "$IP" --config "$CONFIG" "$@"
+    if (( manual )); then
+        printf '%s\n' "$DEVICE_ID" "$PROTOCOL" "$LOCAL_KEY" |
+            "$PYTHON" "$SCRIPT_DIR/tuya_inching.py" --ip "$IP" --config "$CONFIG" --manual-stdin "$@"
+    else
+        "$PYTHON" "$SCRIPT_DIR/tuya_inching.py" --ip "$IP" --config "$CONFIG" "$@"
+    fi
 }
 
 check_ping() {
@@ -37,16 +76,16 @@ ask_delay() {
 }
 
 case "${1:-menu}" in
-    set)     check_ping; run_python --seconds "$DELAY"; exit ;;
-    status)  check_ping; run_python --status; exit ;;
-    disable) check_ping; run_python --disable; exit ;;
+    set)     check_ping; prepare_credentials; run_python --seconds "$DELAY"; exit ;;
+    status)  check_ping; prepare_credentials; run_python --status; exit ;;
+    disable) check_ping; prepare_credentials; run_python --disable; exit ;;
     menu) ;;
     *) echo "Usage: bash $0 [menu|set|status|disable]" >&2; exit 2 ;;
 esac
 
 echo "=== TUYA LOCAL INCHING ==="
 echo "WiFi is needed for programming only."
-echo "Stop Home Assistant and close the Tuya app before programming."
+echo "If running, stop Home Assistant and close the Tuya app before programming."
 echo "Use a lamp for testing. Relay must be OFF before changes."
 read -r -p "Smartplug IP address [$IP]: " input || exit 1
 IP=${input:-$IP}
@@ -60,6 +99,7 @@ for octet in "${octets[@]}"; do
     fi
 done
 check_ping
+prepare_credentials
 
 while true; do
     echo
