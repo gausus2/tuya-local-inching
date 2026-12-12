@@ -1,4 +1,4 @@
-# Tuya Local Inching (DP 44)
+# Tuya Set Local Delay (Inching / DP 44)
 
 Program a Tuya WiFi / 433 MHz smart socket to automatically switch OFF after being switched ON. The timer runs inside the device, not Home Assistant or Tuya Cloud. No firmware flashing is needed.
 
@@ -113,10 +113,12 @@ The scanner creates its own virtual environment. See [scanner/README.md](scanner
 
 ## 5. Download and configure
 
+The former `tuya_inching.sh` and `tuya_inching.py` are now named `tuya_set_local_delay.sh` and `tuya_set_local_delay.py`. The GitHub repository URL remains unchanged. The original DP44 programming logic is retained.
+
 ```bash
 git clone https://github.com/gausus2/tuya-local-inching.git
 cd tuya-local-inching
-nano tuya_inching.sh
+nano tuya_set_local_delay.sh
 ```
 
 Editable defaults are near the top of the Bash script. The independent interpreter defaults to the repository's `.venv/bin/python` and can be overridden with `PYTHON` in the environment.
@@ -132,15 +134,15 @@ These defaults can be changed in Bash, but the interactive menu now asks for the
 ## 6. Interactive Bash menu
 
 ```bash
-bash tuya_inching.sh
+bash tuya_set_local_delay.sh
 ```
 
-Enter the socket IP (default 192.168.1.222). If a matching Tuya Local entry exists, credentials are read automatically. Otherwise the script prompts once per session for Device ID, protocol version (default 3.5) and a hidden Local Key. Manual credentials are not saved to disk or passed as command-line arguments. The script does not retrieve new keys from Tuya Cloud. The script pings the socket, then reads its actual relay and DP44 state over TCP. A failed ping is a warning because ICMP can be blocked even when TCP works.
+At startup the tool discovers potential Tuya devices using the standalone scanner, with a live device count and elapsed seconds. Choose a device number, enter an IP manually, or press Enter for the default IP (192.168.1.222). Discovery does not prove DP44 support; the tool verifies DP1 and DP44 before programming. If discovery fails, manual IP entry remains available. If a matching Tuya Local entry exists, credentials are read automatically. Otherwise the script prompts once per session for Device ID, protocol version (default 3.5) and a hidden Local Key. Manual credentials are not saved to disk or passed as command-line arguments. The script does not retrieve new keys from Tuya Cloud. The script performs five ping attempts and displays a compact summary (replies, packet loss and average latency), then reads the actual relay and DP44 state over TCP. A failed ping is a warning because ICMP can be blocked even when TCP works.
 
 Example menu after programming 30 seconds:
 
 ```text
-=== TUYA LOCAL INCHING | 192.168.1.222 ===
+=== TUYA SET LOCAL DELAY | 192.168.1.222 ===
 Relay: OFF
 Delay: ENABLED (30 seconds)
 DP 44: 'AQAe'
@@ -153,14 +155,14 @@ DP 44: 'AQAe'
 Choose:
 ```
 
-Choose 1, enter seconds (default 30), and confirm with y. Choose 2 and confirm with y to disable. The menu reads the actual device status again after each operation. An unknown DP44 format is explicitly shown as UNKNOWN, not as disabled. The relay must be OFF before writing. Use a lamp to verify actual timing. The 16-bit range is 1–65535 seconds; device limits may be lower.
+Choose 1, enter seconds (default 30), and confirm with y. Choose 2 and confirm with y to disable. The menu reads the actual device status again after each operation. An unknown DP44 format is explicitly shown as UNKNOWN, not as disabled. The relay must be OFF before writing. While ON, the menu shows a red blinking warning (terminal support required) and locks options 1 and 2. Switch the relay OFF and select Refresh to unlock them. The Python helper also checks the relay state immediately before programming. Use a lamp to verify actual timing. The 16-bit range is 1–65535 seconds; device limits may be lower.
 
 Non-interactive commands remain available and use the IP and delay defaults in the Bash file:
 
 ```bash
-bash tuya_inching.sh status
-bash tuya_inching.sh set
-bash tuya_inching.sh disable
+bash tuya_set_local_delay.sh status
+bash tuya_set_local_delay.sh set
+bash tuya_set_local_delay.sh disable
 ```
 
 Update an existing clone using `git pull --ff-only`. The old no-argument command now opens the menu instead of writing automatically. Disable was confirmed by readback (AAAB) and physical normal ON/OFF testing. The interactive menu was tested successfully: IP prompt, ping, disabled status, 10-second programming, readback AQAK, enabled status and actual automatic OFF after 10 seconds.
@@ -208,7 +210,7 @@ systemctl start home-assistant
 
 Leave the old HA timer automation disabled to avoid interfering with the device timer.
 
-## 9. Confirmed results — 2026-12-08
+## 9. Confirmed results — 2026-12-08 and 2026-12-12
 
 | Test | Result |
 |---|---|
@@ -218,6 +220,7 @@ Leave the old HA timer automation disabled to avoid interfering with the device 
 | Direct TinyTuya status, DP 44 initially empty | Passed |
 | Write AQAe and readback | Passed |
 | Automatic OFF after RF ON, HA stopped, IPv4 blocked | Passed (30 seconds configured) |
+| Independent local delay environment, relay warning and 10-second physical auto OFF (2026-12-12) | Passed |
 | Original Bash wrapper | Passed — disable command and DP44 readback |
 | Interactive Bash menu | Passed — IP prompt, ping, status and 10-second programming |
 | Disable inching | Passed — AAAB write/readback and physical normal ON/OFF |
@@ -240,4 +243,4 @@ Use only on devices you own, with a harmless test load. Not a safety-rated timer
 
 ## Read-only device explorer
 
-Run `bash tuya_explorer.sh` with Home Assistant stopped and the phone app closed. Accept the default IP or enter a different configured Tuya Local device. The menu provides reported DP status, experimental additional DP queries (1–140), live timestamped unsolicited reports, and device information without displaying credentials. Press Ctrl+C to end monitoring. Try single, double and triple RF presses, long presses, and the physical socket button. Compare reported DP changes. No control writes are sent. DP queries may be ignored by protocol 3.5; missing DPs and missed rapid transitions are not proof of absence. This tool cannot create custom firmware rules or prove that RF double-click events are supported. The existing inching scripts are unchanged. Explorer was tested on physical hardware on 2026-12-08. Explorer still uses the HA Python environment; the independent Inching environment does not change Explorer.
+Run `bash tuya_explorer.sh` with Home Assistant stopped and the phone app closed. Accept the default IP or enter a different configured Tuya Local device. The menu provides reported DP status, experimental additional DP queries (1–140), live timestamped unsolicited reports, and device information without displaying credentials. Press Ctrl+C to end monitoring. Try single, double and triple RF presses, long presses, and the physical socket button. Compare reported DP changes. No control writes are sent. DP queries may be ignored by protocol 3.5; missing DPs and missed rapid transitions are not proof of absence. This tool cannot create custom firmware rules or prove that RF double-click events are supported. The local delay programming tool is separate from Explorer. Explorer was tested on physical hardware on 2026-12-08. Explorer still uses the HA Python environment; the independent Inching environment does not change Explorer.
