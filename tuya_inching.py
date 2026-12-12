@@ -3,6 +3,8 @@
 import argparse
 import base64
 import json
+import sys
+import getpass
 import time
 from pathlib import Path
 import tinytuya
@@ -12,6 +14,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--ip', required=True, help='Smartplug LAN IP')
     p.add_argument('--config', type=Path, default=Path('/mnt/dietpi_userdata/homeassistant/.storage/core.config_entries'))
+    p.add_argument('--manual-stdin', action='store_true', help='Read device ID, protocol and local key from a private stdin pipe')
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument('--status', action='store_true')
     mode.add_argument('--summary', action='store_true')
@@ -20,13 +23,30 @@ def main():
     args = p.parse_args()
     if args.seconds is not None and not 1 <= args.seconds <= 65535:
         p.error('--seconds must be between 1 and 65535')
-    entries = json.loads(args.config.read_text())['data']['entries']
-    matches = [e['data'] for e in entries if e.get('domain') == 'tuya_local' and e.get('data', {}).get('host') == args.ip]
-    if len(matches) != 1:
-        raise SystemExit('Expected exactly one matching Tuya Local device')
-    data = matches[0]
-    device = tinytuya.OutletDevice(data['device_id'], args.ip, data['local_key'])
-    device.set_version(float(data.get('protocol_version', 3.5)))
+    if args.manual_stdin:
+        device_id = sys.stdin.readline().rstrip("\n")
+        version = sys.stdin.readline().strip()
+        key = sys.stdin.readline().rstrip("\n")
+    else:
+        try:
+            entries = json.loads(args.config.read_text())['data']['entries']
+            matches = [e['data'] for e in entries if e.get('domain') == 'tuya_local' and e.get('data', {}).get('host') == args.ip]
+        except (OSError, ValueError, KeyError):
+            matches = []
+        if len(matches) == 1 and matches[0].get('device_id') and matches[0].get('local_key'):
+            data = matches[0]
+            device_id, key = data['device_id'], data['local_key']
+            version = data.get('protocol_version') or 3.5
+        elif sys.stdin.isatty():
+            device_id = input('Device ID: ').strip()
+            version = input('Protocol version [3.5]: ').strip() or '3.5'
+            key = getpass.getpass('Local Key (hidden, not saved): ')
+        else:
+            raise SystemExit('No matching Tuya Local credentials; manual input requires a terminal.')
+    if not device_id or not key or str(version) not in ('3.3', '3.4', '3.5'):
+        raise SystemExit('Invalid device credentials or protocol version.')
+    device = tinytuya.OutletDevice(device_id, args.ip, key)
+    device.set_version(float(version))
     device.set_socketTimeout(5)
     def read():
         result = device.status()
