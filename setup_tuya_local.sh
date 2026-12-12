@@ -15,8 +15,40 @@ done
 echo "=== SETUP TUYA LOCAL (make-all) ==="
 echo "Home Assistant: $HA_DIR"
 if [[ -t 0 ]]; then
-    read -r -p "Tuya Local version [$VERSION]: " selected
-    VERSION="${selected:-$VERSION}"
+    echo "Fetching latest stable releases from GitHub..."
+    if releases="$("$HA_PYTHON" - <<'PY'
+import json
+import re
+import urllib.request
+
+url = "https://api.github.com/repos/make-all/tuya-local/releases?per_page=30"
+request = urllib.request.Request(url, headers={"User-Agent": "tuya-local-inching", "Accept": "application/vnd.github+json"})
+with urllib.request.urlopen(request, timeout=10) as response:
+    releases = json.load(response)
+tags = [r["tag_name"] for r in releases
+        if not r["draft"] and not r["prerelease"]
+        and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", r["tag_name"])]
+print("\n".join(tags[:3]))
+PY
+    )" && [[ -n "$releases" ]]; then
+        mapfile -t latest <<< "$releases"
+        echo "Latest stable releases (not necessarily compatible with your HA):"
+        for i in "${!latest[@]}"; do
+            printf '  %d) %s\n' "$((i+1))" "${latest[i]}"
+        done
+    else
+        echo "Could not retrieve releases. Default or manual version still available."
+        latest=()
+    fi
+    read -r -p "Tuya Local version [$VERSION] (number or version): " selected
+    if [[ "$selected" =~ ^[1-3]$ ]]; then
+        if (( selected > ${#latest[@]} )); then
+            echo "Release selection unavailable."; exit 1
+        fi
+        VERSION="${latest[selected-1]}"
+    else
+        VERSION="${selected:-$VERSION}"
+    fi
 fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid version (expected YYYY.M.P)."; exit 1; }
 echo "Version: $VERSION"
