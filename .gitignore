@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .env
 core.config_entries
+.venv/
+snapshot.json
+devices.json
