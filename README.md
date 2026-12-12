@@ -23,6 +23,17 @@ Program a Tuya WiFi / 433 MHz smart socket to automatically switch OFF after bei
 
 Do not confuse **Tuya Local (make-all)** with **LocalTuya (rospogrigio)** or the official cloud-based Tuya integration. No Tuya IoT developer subscription or API keys were needed in this test.
 
+**Terminal installation (DietPi, no HACS required):**
+
+```bash
+git pull --ff-only
+bash setup_tuya_local.sh
+```
+
+The installer clones the pinned make-all release (2026.10.0), checks its manifest, backs up any previous integration directory, installs it under `custom_components/tuya_local`, and starts Home Assistant. It warns about OverlayFS. Existing device configuration is left untouched. Continue with step 5 below to authorize and add the device. QR authorization still requires user interaction. Home Assistant handles integration dependencies on setup.
+
+**Alternative HACS installation:**
+
 1. Open HACS. If Tuya Local is absent, open the three-dot menu → Custom repositories.
 2. Add `https://github.com/make-all/tuya-local`, category Integration.
 3. Select Tuya Local → Download. Choose a compatible version (2026.10.0 for the tested HA Core 2026.8.3).
