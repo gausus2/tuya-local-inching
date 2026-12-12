@@ -65,7 +65,7 @@ The terminal installer, QR authorization, device setup and local ON/OFF were suc
 
 QR authorization still requires user interaction. The installation script does not pair or reset devices.
 
-The local key is stored in HA's `.storage/core.config_entries`. The script retrieves it automatically and does not print it. Do not delete or re-pair the device in the app unnecessarily; re-pairing may change the key.
+The local key is stored in HA's `.storage/core.config_entries`. The script retrieves it automatically when available and does not print it; manual session credentials are also supported. Do not delete or re-pair the device in the app unnecessarily; re-pairing may change the key.
 
 ## 4. Prepare programming on DietPi
 
@@ -77,7 +77,7 @@ systemctl stop home-assistant
 ls -l /mnt/dietpi_userdata/homeassistant/.storage/core.config_entries
 ```
 
-TinyTuya is already installed by the tested Tuya Local integration. If missing, install requirements into a separate Python virtual environment and change PYTHON in the Bash script. Never upload the HA config file or keys.
+The HA Python check above is optional and useful for HA troubleshooting only. Inching now creates its own repository-local `.venv` and installs `requirements.txt` (TinyTuya 1.20.0) on first run. If venv creation fails on Debian/DietPi, install `python3-venv`. No HA installation is required if you already know the device ID, Local Key and protocol version. Never upload the HA config file or keys.
 
 ### Discover Tuya devices using Home Assistant's Python environment
 
@@ -119,13 +119,12 @@ cd tuya-local-inching
 nano tuya_inching.sh
 ```
 
-All editable defaults are at the top of the Bash script:
+Editable defaults are near the top of the Bash script. The independent interpreter defaults to the repository's `.venv/bin/python` and can be overridden with `PYTHON` in the environment.
 
 ```bash
 IP="192.168.1.222"
 DELAY=30   # Seconds from ON to automatic OFF
-PYTHON="/opt/homeassistant/.venv/bin/python3"
-CONFIG="/mnt/dietpi_userdata/homeassistant/.storage/core.config_entries"
+CONFIG="${CONFIG:-/mnt/dietpi_userdata/homeassistant/.storage/core.config_entries}"
 ```
 
 These defaults can be changed in Bash, but the interactive menu now asks for the IP and delay at runtime. Press Enter to accept the default. Bash passes the selected value to Python as `--seconds "$DELAY"`. No Python editing is needed. The script locates its Python helper relative to its own directory.
@@ -136,7 +135,7 @@ These defaults can be changed in Bash, but the interactive menu now asks for the
 bash tuya_inching.sh
 ```
 
-Enter the socket IP (default 192.168.1.222). The socket must already have a matching Tuya Local entry in the Home Assistant configuration. The script pings the socket, then reads its actual relay and DP44 state over TCP. A failed ping is a warning because ICMP can be blocked even when TCP works.
+Enter the socket IP (default 192.168.1.222). If a matching Tuya Local entry exists, credentials are read automatically. Otherwise the script prompts once per session for Device ID, protocol version (default 3.5) and a hidden Local Key. Manual credentials are not saved to disk or passed as command-line arguments. The script does not retrieve new keys from Tuya Cloud. The script pings the socket, then reads its actual relay and DP44 state over TCP. A failed ping is a warning because ICMP can be blocked even when TCP works.
 
 Example menu after programming 30 seconds:
 
@@ -229,7 +228,7 @@ Leave the old HA timer automation disabled to avoid interfering with the device 
 
 On 2026-12-08, the socket was tested with WiFi disabled and Home Assistant stopped. The 433 MHz remote activated the socket and the relay automatically switched OFF after 30 seconds. The socket was then unplugged for 30 seconds and reconnected with WiFi still disabled. The automatic OFF function continued to work, confirming that the DP 44 setting survives power loss. Once programmed, this tested socket needs only mains power and the paired RF remote. No WiFi, internet, phone app or Home Assistant is required for normal timed operation.
 
-The original 30-second programming, normal ON/OFF after disabling, and the interactive Bash menu with 10-second programming are verified on the physical socket. The 30-second setting also survived power loss without WiFi. Other device models and durations are not yet verified.
+The standalone scanner's Identify device (ON/OFF) feature was verified on 2026-12-12 with HA stopped, automatically retrieving the existing Local Key and reading back ON and OFF states. The original 30-second programming, normal ON/OFF after disabling, and the interactive Bash menu with 10-second programming are verified on the physical socket. The 30-second setting also survived power loss without WiFi. Other device models and durations are not yet verified.
 
 ## References
 
@@ -241,4 +240,4 @@ Use only on devices you own, with a harmless test load. Not a safety-rated timer
 
 ## Read-only device explorer
 
-Run `bash tuya_explorer.sh` with Home Assistant stopped and the phone app closed. Accept the default IP or enter a different configured Tuya Local device. The menu provides reported DP status, experimental additional DP queries (1–140), live timestamped unsolicited reports, and device information without displaying credentials. Press Ctrl+C to end monitoring. Try single, double and triple RF presses, long presses, and the physical socket button. Compare reported DP changes. No control writes are sent. DP queries may be ignored by protocol 3.5; missing DPs and missed rapid transitions are not proof of absence. This tool cannot create custom firmware rules or prove that RF double-click events are supported. The existing inching scripts are unchanged. Explorer has not yet been tested on physical hardware.
+Run `bash tuya_explorer.sh` with Home Assistant stopped and the phone app closed. Accept the default IP or enter a different configured Tuya Local device. The menu provides reported DP status, experimental additional DP queries (1–140), live timestamped unsolicited reports, and device information without displaying credentials. Press Ctrl+C to end monitoring. Try single, double and triple RF presses, long presses, and the physical socket button. Compare reported DP changes. No control writes are sent. DP queries may be ignored by protocol 3.5; missing DPs and missed rapid transitions are not proof of absence. This tool cannot create custom firmware rules or prove that RF double-click events are supported. The existing inching scripts are unchanged. Explorer was tested on physical hardware on 2026-12-08. Explorer still uses the HA Python environment; the independent Inching environment does not change Explorer.
