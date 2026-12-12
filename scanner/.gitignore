@@ -3,3 +3,5 @@ snapshot.json
 devices.json
 tinytuya.json
 *.log
+
+scan_results.json
