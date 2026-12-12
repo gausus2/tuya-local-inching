@@ -1,0 +1,5 @@
+.venv/
+snapshot.json
+devices.json
+tinytuya.json
+*.log
