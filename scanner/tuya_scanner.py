@@ -56,7 +56,10 @@ def scan():
                 print()
         snapshot = Path(directory) / "snapshot.json"
         if process.returncode or not snapshot.exists():
-            print(log.read_text(errors="replace"))
+            report = log.read_text(errors="replace")
+            if "Address already in use" in report or "[Errno 98]" in report:
+                raise RuntimeError("UDP discovery port already in use. Stop Home Assistant or another running Tuya scanner and retry.")
+            print(report)
             raise RuntimeError("Discovery did not produce a fresh snapshot")
         raw = json.loads(snapshot.read_text())
     devices = {}
