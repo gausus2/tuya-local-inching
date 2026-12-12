@@ -34,9 +34,10 @@ PY
         echo "Local Key found in Home Assistant configuration."
     else
         echo "No matching HA credentials. Enter device information manually."
-        read -r -p "Device ID: " DEVICE_ID || exit 1
-        read -r -p "Protocol version [3.5]: " PROTOCOL || exit 1
-        PROTOCOL=${PROTOCOL:-3.5}
+        read -r -p "Device ID [${DISCOVERED_ID:-}]: " DEVICE_ID || exit 1
+        DEVICE_ID=${DEVICE_ID:-${DISCOVERED_ID:-}}
+        read -r -p "Protocol version [${DISCOVERED_VERSION:-3.5}]: " PROTOCOL || exit 1
+        PROTOCOL=${PROTOCOL:-${DISCOVERED_VERSION:-3.5}}
         read -r -s -p "Local Key (hidden, not saved): " LOCAL_KEY || exit 1
         echo
         [[ -n "$DEVICE_ID" && -n "$LOCAL_KEY" && "$PROTOCOL" =~ ^3\.[345]$ ]] || { echo "Invalid credentials."; exit 1; }
@@ -87,8 +88,55 @@ echo "=== TUYA LOCAL INCHING ==="
 echo "WiFi is needed for programming only."
 echo "If running, stop Home Assistant and close the Tuya app before programming."
 echo "Use a lamp for testing. Relay must be OFF before changes."
-read -r -p "Smartplug IP address [$IP]: " input || exit 1
-IP=${input:-$IP}
+# Reuse the standalone scanner; progress goes to the terminal, selection data to stdout.
+discovered=""
+if discovered=$("$PYTHON" - "$SCRIPT_DIR/scanner" <<'PY'
+import contextlib, sys
+sys.path.insert(0, sys.argv[1])
+from tuya_scanner import scan
+try:
+    with contextlib.redirect_stdout(sys.stderr):
+        devices = scan()
+except (OSError, ValueError, RuntimeError) as exc:
+    print(f"Discovery unavailable: {exc}", file=sys.stderr)
+    sys.exit(1)
+for d in devices:
+    print(d["ip"], d["version"], d["mac"] or "-", d["product_id"] or "-", d["device_id"] or "-", sep="|")
+PY
+); then
+    echo
+else
+    echo "Discovery failed. You can still enter an IP manually."
+    discovered=""
+fi
+declare -a candidates=() versions=() ids=()
+echo "Potential Tuya devices (DP44 support not yet verified):"
+while IFS='|' read -r addr ver mac product id; do
+    [[ -n "$addr" ]] || continue
+    candidates+=("$addr")
+    versions+=("$ver")
+    ids+=("$id")
+    printf '%d) %-15s | v%-4s | %-17s | %s\n' "${#candidates[@]}" "$addr" "$ver" "$mac" "$product"
+done <<< "$discovered"
+(( ${#candidates[@]} > 0 )) || echo "No devices discovered."
+read -r -p "Choose device number or enter IP [$IP]: " input || exit 1
+if [[ "$input" =~ ^[1-9][0-9]{0,5}$ ]]; then
+    (( input <= ${#candidates[@]} )) || { echo "Invalid selection."; exit 1; }
+    IP="${candidates[input-1]}"
+else
+    IP=${input:-$IP}
+fi
+DISCOVERED_ID=""
+DISCOVERED_VERSION=""
+for i in "${!candidates[@]}"; do
+    if [[ "${candidates[i]}" == "$IP" ]]; then
+        DISCOVERED_ID="${ids[i]}"
+        DISCOVERED_VERSION="${versions[i]}"
+        [[ "$DISCOVERED_ID" != "-" ]] || DISCOVERED_ID=""
+        [[ "$DISCOVERED_VERSION" =~ ^3\.[345]$ ]] || DISCOVERED_VERSION=""
+        break
+    fi
+done
 if [[ ! "$IP" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
     echo "Invalid IPv4 address" >&2; exit 2
 fi
