@@ -228,14 +228,14 @@ while true; do
     fi
     echo
     if (( relay_off )); then
-        echo "1) Enable / change delay"
+        echo "1) Enable / change delay  OFF"
         echo "2) Disable delay (normal ON/OFF)"
     else
         relay_warning
         if [[ -t 1 ]]; then
-            printf '\033[2m1) Enable / change delay [LOCKED]\n2) Disable delay [LOCKED]\033[0m\n'
+            printf '\033[2m1) Enable / change delay  OFF [LOCKED]\n2) Disable delay [LOCKED]\033[0m\n'
         else
-            echo "1) Enable / change delay [LOCKED]"
+            echo "1) Enable / change delay  OFF [LOCKED]"
             echo "2) Disable delay [LOCKED]"
         fi
         echo "Switch relay OFF and select 4 to refresh."
