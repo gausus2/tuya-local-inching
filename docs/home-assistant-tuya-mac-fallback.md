@@ -34,7 +34,7 @@ The existing manual scan button still requests an update of the discovery sensor
 
 A MAC address identifies a network interface on the local network. DHCP can assign a different IP later, so looking up the current IP by MAC can be more useful than storing a fixed IP.
 
-Per-device MAC values are stored only in the local Home Assistant configuration and are intentionally omitted from this public repository documentation. Device IDs and private LAN addresses are omitted as well.
+Per-device MAC values are stored only in the local Home Assistant configuration and are intentionally omitted from this note. Device IDs and private LAN addresses are omitted from this note as well.
 
 The Linux neighbor table contains entries learned from recent network traffic. Entries can age or be absent when a device is offline, isolated on another network, or has not communicated with the HA host. The MAC lookup is a fallback based on the neighbor table, not a guarantee that an offline device can be located.
 
