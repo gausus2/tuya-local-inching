@@ -105,7 +105,7 @@ If Python reports `No module named tinytuya`, complete Tuya Local setup or use t
 
 ### Home Assistant UDP and MAC fallback
 
-A deployment-specific Home Assistant discovery sensor keeps UDP discovery as its first choice and uses a known device MAC to resolve an IP from the Linux neighbor table when UDP misses a device. The dashboard displays which source supplied the IP. This change is local to Home Assistant configuration and is not part of the standalone scanner code. See [Home Assistant Tuya discovery with MAC fallback](docs/home-assistant-tuya-mac-fallback.md). MAC addresses, device IDs and private LAN addresses are intentionally omitted from the public documentation.
+A deployment-specific Home Assistant discovery sensor keeps UDP discovery as its first choice and uses a known device MAC to resolve an IP from the Linux neighbor table when UDP misses a device. The dashboard displays which source supplied the IP. This change is local to Home Assistant configuration and is not part of the standalone scanner code. See [Home Assistant Tuya discovery with MAC fallback](docs/home-assistant-tuya-mac-fallback.md). The linked note omits per-device MAC addresses, device IDs and private LAN addresses.
 
 ### Standalone scanner (without Home Assistant)
 
