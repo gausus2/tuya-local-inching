@@ -43,3 +43,16 @@ The Linux neighbor table contains entries learned from recent network traffic. E
 At the time of verification, four active Tuya devices had usable IP results. Two were found through UDP and two through the MAC lookup. One known device was offline and had no current neighbor-table entry, so it correctly remained `Ikke funnet`.
 
 The standalone repository scanner has a related but different feature. It can display a MAC address for a discovered IP using the Linux neighbor cache. This Home Assistant fallback uses the known MAC in the opposite direction to recover an IP when UDP discovery misses a device.
+
+## Automatic IP recovery in Home Assistant — 2026-12-28
+
+Discovery can locate a device after a DHCP address change while Tuya Local still has the old address in its configuration. This occurred with the tested delay socket. Changing the configured host manually restored control; the `Auto` host setting did not work in this test.
+
+Tuya Local 2026.10.0 temporarily disables its background IP-update sweep (see [upstream source](https://github.com/make-all/tuya-local/blob/2026.10.0/custom_components/tuya_local/discovery.py#L101-L114)). We implemented a separate Home Assistant custom integration (Tuya IP Sync 1.0.0) using the existing discovery sensor:
+
+- Check Tuya Local availability every 30 seconds and request discovery after at least 60 seconds offline.
+- Match the new IP to the existing Tuya device ID and reject ambiguous results.
+- Require a successful encrypted status read using the existing local key and protocol before updating the configured address.
+- Update the Home Assistant config entry through its API and reload only the affected device. Retry no more frequently than every five minutes per device.
+
+This allows dynamic DHCP without changing the standalone inching tools, device settings or Tuya Local source files. Installation, simulated IP-change tests and Home Assistant startup were verified on DietPi. All four active devices were available after startup. A real automatic recovery following a new DHCP lease remains to be verified.

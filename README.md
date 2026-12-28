@@ -1,5 +1,15 @@
 # Tuya Set Local Delay (Inching / DP 44)
 
+## Documentation
+
+- [Home Assistant setup and local key retrieval](#3-install-tuya-local-and-retrieve-the-local-key)
+- [Home Assistant Tuya discovery, MAC fallback and automatic IP recovery](docs/home-assistant-tuya-mac-fallback.md)
+- [Standalone TinyTuya scanner](scanner/README.md)
+- [Interactive delay programming](#6-interactive-bash-menu)
+- [DP 44 encoding](#7-dp-44-encoding)
+- [Offline verification](#8-offline-verification)
+- [Read-only device explorer](#read-only-device-explorer)
+
 Program a Tuya WiFi / 433 MHz smart socket to automatically switch OFF after being switched ON. The timer runs inside the device, not Home Assistant or Tuya Cloud. No firmware flashing is needed.
 
 ## 1. Tested hardware and software
@@ -9,14 +19,14 @@ Program a Tuya WiFi / 433 MHz smart socket to automatically switch OFF after bei
 - Tuya Local by make-all, version 2026.10.0 (2026.11.2 requires HA 2026.11).
 - Device profile: `smartplugv2_energyv2`.
 - TinyTuya 1.20.0, protocol 3.5, TCP 6668.
-- Example socket IP: 192.168.1.222; HA host: 192.168.1.115.
+- Example socket IP at the time of testing: 192.168.1.222; HA host: 192.168.1.115. The socket's IP can change with DHCP.
 
 ## 2. Pair the socket
 
 1. Install Tuya Smart or Smart Life on the phone.
 2. Connect the phone to 2.4 GHz WiFi. Tested DD-WRT settings: N/G mixed, channel 6, HT20, WPA2-PSK AES, no TKIP.
 3. Follow the device's user manual to enter pairing mode. On the tested socket, press and hold the physical power button for approximately 5–6 seconds until the indicator starts blinking rapidly. Fast blinking (about two flashes per second) indicates EZ pairing mode; slow blinking indicates AP mode. Fast blinking solved pairing on this unit.
-4. Add the socket in the app and supply WiFi credentials. Verify the socket is in the router DHCP leases. Reserve its IP in DHCP.
+4. Add the socket in the app and supply WiFi credentials. Verify the socket is in the router DHCP leases. A DHCP reservation is optional; when using dynamic DHCP, discover the current IP before connecting.
 5. Pair the 433 MHz remote according to the device manual and verify normal ON/OFF with a lamp. Do not use critical equipment as a test load.
 
 ## 3. Install Tuya Local and retrieve the local key
@@ -105,7 +115,7 @@ If Python reports `No module named tinytuya`, complete Tuya Local setup or use t
 
 ### Home Assistant UDP and MAC fallback
 
-A deployment-specific Home Assistant discovery sensor keeps UDP discovery as its first choice and uses a known device MAC to resolve an IP from the Linux neighbor table when UDP misses a device. The dashboard displays which source supplied the IP. This change is local to Home Assistant configuration and is not part of the standalone scanner code. See [Home Assistant Tuya discovery with MAC fallback](docs/home-assistant-tuya-mac-fallback.md). The linked note omits per-device MAC addresses, device IDs and private LAN addresses.
+A deployment-specific Home Assistant discovery sensor keeps UDP discovery as its first choice and uses a known device MAC to resolve an IP from the Linux neighbor table when UDP misses a device. The dashboard displays which source supplied the IP. This change is local to Home Assistant configuration and is not part of the standalone scanner code. See [Home Assistant Tuya discovery with MAC fallback and automatic IP recovery](docs/home-assistant-tuya-mac-fallback.md). The linked note also describes our separate Home Assistant IP recovery integration, and omits per-device MAC addresses, device IDs and private LAN addresses.
 
 ### Standalone scanner (without Home Assistant)
 
